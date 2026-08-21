@@ -254,30 +254,43 @@ function toCloneUrl(v) {
 
 $('run-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (selectedGate() === 'gate2') {
-    const payload = {
-      repoUrl: toCloneUrl(repoInput()),
-      branch: branchInput() || 'main',
-      baseBranch: $('baseBranch').value || 'main',
-    };
-    const res = await fetch(`${API_BASE}/scans`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-    });
-    if (!res.ok) return;
-    const scan = await res.json();
-    selectedScanId = scan.id;
-    await loadScans();
-    pollScan(scan.id);
-  } else {
-    // Gate 1 accepts a URL or owner/name directly (backend normalizes it).
-    const payload = { mode: $('gate1-mode').value, repo: repoInput() || undefined, ref: branchInput() || undefined };
-    const res = await fetch(`${API_BASE}/gate1`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-    });
-    const run = await res.json();
-    renderGate1(run);
-    pollGate1(run.id);
-    $('gate1-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  try {
+    if (selectedGate() === 'gate2') {
+      const payload = {
+        repoUrl: toCloneUrl(repoInput()),
+        branch: branchInput() || 'main',
+        baseBranch: $('baseBranch').value || 'main',
+      };
+      const res = await fetch(`${API_BASE}/scans`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        alert('Backend returned ' + res.status + ' ' + res.statusText + ' for POST /scans.');
+        return;
+      }
+      const scan = await res.json();
+      selectedScanId = scan.id;
+      await loadScans();
+      pollScan(scan.id);
+    } else {
+      // Gate 1 accepts a URL or owner/name directly (backend normalizes it).
+      const payload = { mode: $('gate1-mode').value, repo: repoInput() || undefined, ref: branchInput() || undefined };
+      const res = await fetch(`${API_BASE}/gate1`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        alert('Backend returned ' + res.status + ' ' + res.statusText + ' for POST /gate1.');
+        return;
+      }
+      const run = await res.json();
+      renderGate1(run);
+      pollGate1(run.id);
+      $('gate1-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  } catch (err) {
+    alert('Could not reach the backend at ' + API_BASE + '.\n\n'
+      + 'Check that scanner-service is running on that host/port, and that CORS is enabled for this UI origin '
+      + '(' + window.location.origin + ').\n\nError: ' + err);
   }
 });
 $('stop-scan-btn').addEventListener('click', async () => {
