@@ -1,0 +1,9 @@
+{
+  "name": "security-pipeline-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Frontend dashboard for the Security Pipeline (Gate 1 / Gate 2 AI red-team).",
+  "scripts": {
+    "start": "npx --yes serve -l 3000 ."
+  }
+}

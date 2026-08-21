@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Security Pipeline — Dashboard</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">◆</div>
+          <div>
+            <div class="brand-name">Security Pipeline</div>
+            <div class="brand-sub">CI Security Automation</div>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <a class="nav-item active" data-nav="dashboard"><span class="ic">▦</span> Dashboard</a>
+          <a class="nav-item" data-nav="new"><span class="ic">▶</span> Run Gate 2</a>
+          <a class="nav-item" data-nav="runs"><span class="ic">≣</span> Scan Runs</a>
+          <a class="nav-item" data-nav="gate1"><span class="ic">✓</span> Gate 1 CI</a>
+          <a class="nav-item" data-nav="failures"><span class="ic">⚠</span> Failures</a>
+        </nav>
+
+        <div class="side-foot">
+          <div class="avatar">AU</div>
+          <div>
+            <div class="side-user">Admin User</div>
+            <div class="side-mail">admin@test.com</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main -->
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h1>Dashboard</h1>
+            <p class="sub">Overview of your security scan runs and results</p>
+          </div>
+          <button id="theme-toggle" class="icon-btn" title="Toggle theme">☾</button>
+        </header>
+
+        <!-- Run hero: pick a gate, then run it -->
+        <section class="hero" id="new">
+          <div class="hero-copy">
+            <div class="hero-title"><span class="hero-ic">🚀</span> Run a security gate</div>
+            <p class="hero-sub" id="gate-desc">Gate 2 — AI security review: injection check → AI review → Semgrep proof → verdict</p>
+          </div>
+          <form id="run-form" class="hero-form">
+            <label>
+              Gate
+              <select id="gate-select">
+                <option value="gate2">Gate 2 — AI review</option>
+                <option value="gate1">Gate 1 — CI checks</option>
+              </select>
+            </label>
+
+            <!-- Shared for both gates -->
+            <label>Repository (URL or owner/name)
+              <input id="repo-input" type="text" placeholder="https://github.com/org/project or org/project" />
+            </label>
+            <label>Branch<input id="branch-input" type="text" value="main" /></label>
+
+            <!-- Gate 2 only -->
+            <label class="g2-field">Base branch<input id="baseBranch" type="text" value="main" /></label>
+
+            <!-- Gate 1 only -->
+            <label class="g1-field" hidden>Mode
+              <select id="gate1-mode">
+                <option value="auto">Auto</option>
+                <option value="github">GitHub Actions</option>
+                <option value="local">Local tools</option>
+              </select>
+            </label>
+
+            <div class="hero-actions">
+              <button type="submit" class="btn primary" id="run-btn">▶ Run Gate 2</button>
+              <button id="stop-scan-btn" type="button" class="btn ghost" hidden>Stop</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Gate 1 results (shown after a Gate 1 run) -->
+        <section class="card" id="gate1-panel" hidden>
+          <div class="card-head">
+            <h2>Gate 1 — CI checks</h2>
+            <a id="gate1-run-link" class="muted" href="#" target="_blank" rel="noopener" hidden>view run ↗</a>
+          </div>
+          <p id="gate1-summary" class="muted">Not started.</p>
+          <div id="gate1-checks" class="checklist"></div>
+        </section>
+
+        <!-- Stat cards -->
+        <section class="stats" id="stat-cards"></section>
+
+        <!-- Recent runs + last run -->
+        <section class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <h2>Recent Scan Runs</h2>
+              <span class="muted" id="runs-count"></span>
+            </div>
+            <table class="runs">
+              <thead>
+                <tr><th>Run</th><th>Repository</th><th>Branch</th><th>Status</th><th>Started</th></tr>
+              </thead>
+              <tbody id="runs-body"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Last Run <span id="last-run-id" class="muted"></span></h2>
+              <span id="last-run-badge" class="badge pending">—</span>
+            </div>
+            <div class="last-run">
+              <div id="donut-wrap" class="donut-wrap"></div>
+              <ul id="donut-legend" class="legend"></ul>
+            </div>
+            <div class="checks-title">Gate 2 pipeline checks</div>
+            <div id="last-run-checks" class="checklist"></div>
+            <button id="view-report" class="btn block">📄 Download PDF Report</button>
+          </div>
+        </section>
+
+        <!-- Failures + stacktrace -->
+        <section class="grid-2" id="failures">
+          <div class="card">
+            <div class="card-head"><h2>Failures &amp; Findings</h2></div>
+            <table class="fails">
+              <thead>
+                <tr><th>Finding</th><th>Severity</th><th>File</th></tr>
+              </thead>
+              <tbody id="fails-body"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Detail</h2><span id="detail-status" class="muted"></span></div>
+            <div id="detail" class="detail"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Point the UI at your scanner-service backend. Change this if the backend runs elsewhere. -->
+    <script>window.SECGATE_API_BASE = 'http://localhost:8080/api';</script>
+    <script src="app.js"></script>
+  </body>
+</html>
