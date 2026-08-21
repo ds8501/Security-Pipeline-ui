@@ -436,6 +436,122 @@ document.querySelectorAll('.gate-opt').forEach((btn) => btn.addEventListener('cl
 }));
 applyGateSelection();
 
+/* ---------- GitHub repo / branch pickers (custom scrollable combobox) ---------- */
+let repoItems = [];       // [{ value: cloneUrl, label: owner/repo }]
+let branchItems = [];     // [{ value: name, label: name }]
+
+/**
+ * Turns a text input into a combobox with a small, scrollable dropdown panel.
+ * getItems() returns [{value,label}]. Focus shows the full list; typing filters it.
+ */
+function attachCombobox(inputId, getItems) {
+  const input = $(inputId);
+  if (!input || !input.parentElement) return;
+  const wrap = input.parentElement;
+  wrap.classList.add('combo-wrap');
+  const panel = document.createElement('div');
+  panel.className = 'combo-panel';
+  panel.hidden = true;
+  wrap.appendChild(panel);
+  let activeIdx = -1;
+
+  function visibleItems(showAll) {
+    const items = getItems() || [];
+    const q = input.value.trim().toLowerCase();
+    if (showAll || !q) return items;
+    return items.filter((it) => (it.label + ' ' + it.value).toLowerCase().includes(q));
+  }
+  function select(it) {
+    input.value = it.value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    hide();
+  }
+  function render(showAll) {
+    const items = visibleItems(showAll);
+    panel.replaceChildren();
+    if (!items.length) { panel.hidden = true; return; }
+    items.forEach((it, i) => {
+      const opt = document.createElement('div');
+      opt.className = 'combo-opt' + (i === activeIdx ? ' active' : '');
+      const main = document.createElement('span');
+      main.textContent = it.label;
+      opt.appendChild(main);
+      if (it.label !== it.value) {
+        const sub = document.createElement('span');
+        sub.className = 'combo-sub';
+        sub.textContent = it.value;
+        opt.appendChild(sub);
+      }
+      opt.addEventListener('mousedown', (e) => { e.preventDefault(); select(it); });
+      panel.appendChild(opt);
+    });
+    panel.hidden = false;
+  }
+  function hide() { panel.hidden = true; activeIdx = -1; }
+  function scrollActive() {
+    const el = panel.querySelector('.combo-opt.active');
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  input.addEventListener('focus', () => { activeIdx = -1; render(true); });
+  input.addEventListener('input', () => { activeIdx = -1; render(false); });
+  input.addEventListener('blur', () => setTimeout(hide, 120));
+  input.addEventListener('keydown', (e) => {
+    if (panel.hidden) { if (e.key === 'ArrowDown') { render(true); } return; }
+    const items = visibleItems(false);
+    if (e.key === 'ArrowDown') { e.preventDefault(); activeIdx = Math.min(activeIdx + 1, items.length - 1); render(false); scrollActive(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); activeIdx = Math.max(activeIdx - 1, 0); render(false); scrollActive(); }
+    else if (e.key === 'Enter' && activeIdx >= 0 && items[activeIdx]) { e.preventDefault(); select(items[activeIdx]); }
+    else if (e.key === 'Escape') { hide(); }
+  });
+  input._comboRefresh = () => { if (!panel.hidden) render(input.value.trim() === ''); };
+}
+
+async function loadRepoOptions() {
+  try {
+    const res = await fetch(`${API_BASE}/github/repos`);
+    if (!res.ok) return;
+    const repos = await res.json();
+    if (!Array.isArray(repos) || !repos.length) return;
+    // value = clone URL (what a scan needs); label = owner/repo for readability
+    repoItems = repos.map((r) => ({ value: r.url, label: r.fullName || r.url }));
+    if ($('repo-input')._comboRefresh) $('repo-input')._comboRefresh();
+  } catch (_) { /* offline / no token: free-text entry still works */ }
+}
+
+let branchReqSeq = 0;
+let lastBranchRepo = '';
+async function loadBranchOptions(repoUrl) {
+  const url = (repoUrl || '').trim();
+  if (!url || url === lastBranchRepo) return;
+  lastBranchRepo = url;
+  const seq = ++branchReqSeq;
+  branchItems = [];
+  try {
+    const res = await fetch(`${API_BASE}/github/branches?repoUrl=${encodeURIComponent(url)}`);
+    if (!res.ok || seq !== branchReqSeq) return;
+    const branches = await res.json();
+    if (seq !== branchReqSeq || !Array.isArray(branches)) return;
+    branchItems = branches.map((b) => ({ value: b, label: b }));
+    if ($('branch-input')._comboRefresh) $('branch-input')._comboRefresh();
+    if ($('baseBranch')._comboRefresh) $('baseBranch')._comboRefresh();
+  } catch (_) { /* free-text entry still works */ }
+}
+
+attachCombobox('repo-input', () => repoItems);
+attachCombobox('branch-input', () => branchItems);
+attachCombobox('baseBranch', () => branchItems);
+
+let branchDebounce;
+$('repo-input').addEventListener('input', () => {
+  clearTimeout(branchDebounce);
+  const v = $('repo-input').value.trim();
+  branchDebounce = setTimeout(() => loadBranchOptions(v), 400);
+});
+$('repo-input').addEventListener('change', () => loadBranchOptions($('repo-input').value.trim()));
+loadRepoOptions();
+
 function repoInput() { return $('repo-input').value.trim(); }
 function branchInput() { return $('branch-input').value.trim(); }
 function toCloneUrl(v) {
@@ -448,6 +564,7 @@ $('reset-btn').addEventListener('click', () => {
   $('branch-input').value = 'main';
   $('baseBranch').value = 'main';
   $('repo-input').value = '';
+  lastBranchRepo = '';
   currentGate = 'gate2';
   applyGateSelection();
   setRunMessage('');

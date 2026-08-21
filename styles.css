@@ -279,3 +279,43 @@ tbody tr.selected { background: var(--accent-bg); }
 .run-message.info { background: var(--accent-bg); color: var(--accent); }
 .run-message.error { background: var(--red-bg); color: var(--red); }
 .run-message.success { background: var(--green-bg); color: var(--green); }
+
+/* ---------- Scrollable combobox dropdown (repo / branch pickers) ---------- */
+.combo-wrap { position: relative; }
+.combo-panel {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin-top: 4px;
+  max-height: 220px;              /* small box, not a full-screen list */
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, .12);
+  padding: 4px;
+}
+.combo-opt {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text);
+  line-height: 1.25;
+}
+.combo-opt:hover,
+.combo-opt.active { background: var(--accent-bg); }
+.combo-sub {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.combo-panel::-webkit-scrollbar { width: 8px; }
+.combo-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }

@@ -41,15 +41,15 @@
             </div>
             <label>Entry Point Branch
               <span class="hint">The branch containing the changes to be tested</span>
-              <input id="branch-input" type="text" value="main" />
+              <input id="branch-input" type="text" value="main" autocomplete="off" placeholder="pick or type a branch" />
             </label>
             <label>Against Branch
               <span class="hint">The branch to compare against</span>
-              <input id="baseBranch" type="text" value="main" />
+              <input id="baseBranch" type="text" value="main" autocomplete="off" placeholder="pick or type a branch" />
             </label>
             <label class="repo-label">Repository Link
-              <span class="hint">Git repository URL (GitHub, GitLab, Bitbucket)</span>
-              <input id="repo-input" type="text" placeholder="https://github.com/org/repo.git" />
+              <span class="hint">Pick one of your repos or paste any Git URL</span>
+              <input id="repo-input" type="text" autocomplete="off" placeholder="https://github.com/org/repo.git" />
             </label>
             <div class="form-actions">
               <button type="submit" id="run-btn" class="btn primary"><span class="ic">▶</span> Run Tests</button>
@@ -193,7 +193,12 @@
       </div>
     </div>
 
-    <script>window.SECGATE_API_BASE = 'https://security-pipeline.onrender.com/api';</script>
+    <script>
+      // Local dev hits a locally-run backend; the deployed site hits Render.
+      window.SECGATE_API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1')
+        ? 'http://localhost:8080/api'
+        : 'https://security-pipeline.onrender.com/api';
+    </script>
     <script src="app.js"></script>
   </body>
 </html>
