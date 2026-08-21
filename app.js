@@ -1,7 +1,17 @@
 // Backend API base. This UI is a standalone app, so it points at the scanner-service backend.
 // Override at runtime by setting `window.SECGATE_API_BASE` (see index.html) or default to localhost.
 const API_BASE = (typeof window !== 'undefined' && window.SECGATE_API_BASE) || 'http://localhost:8080/api';
-const $ = (id) => document.getElementById(id);
+// Null-safe element lookup: if the (possibly redesigned) HTML omits an element, return a harmless
+// stub so `.innerHTML = ...`, `.addEventListener(...)`, `.value`, etc. never throw and abort the app.
+const _noop = () => {};
+const _nullEl = {
+  innerHTML: '', textContent: '', value: '', hidden: false, className: '',
+  style: {}, dataset: {}, classList: { add: _noop, remove: _noop, toggle: _noop },
+  addEventListener: _noop, removeEventListener: _noop, appendChild: _noop, removeChild: _noop,
+  remove: _noop, focus: _noop, scrollIntoView: _noop, setAttribute: _noop,
+  querySelectorAll: () => [], querySelector: () => null,
+};
+const $ = (id) => document.getElementById(id) || _nullEl;
 
 let scans = [];
 let selectedScanId = null;
@@ -100,7 +110,7 @@ function renderRuns() {
     </tr>`;
   }).join('');
   body.querySelectorAll('tr[data-id]').forEach((tr) =>
-    tr.addEventListener('click', () => selectScan(Number(tr.dataset.id))));
+    tr.addEventListener('click', () => { const id = Number(tr.dataset.id); selectScan(id); openScanModal(id); }));
 }
 
 /* ---------- last run donut ---------- */
@@ -217,6 +227,39 @@ async function loadScans() {
   renderFailures(s);
   $('stop-scan-btn').hidden = !(s && isRunning(s));
 }
+
+/* ---------- scan detail popup ---------- */
+async function fetchFullScan(id) {
+  try {
+    const r = await fetch(`${API_BASE}/scans/${id}`);
+    if (r.ok) return await r.json();
+  } catch (e) { /* fall back to the list copy below */ }
+  return scans.find((s) => s.id === id) || null;
+}
+async function openScanModal(id) {
+  const scan = await fetchFullScan(id);
+  const frame = document.getElementById('modal-frame');
+  if (!scan || !frame) return;
+  const doc = frame.contentWindow.document;
+  doc.open(); doc.write(buildReportHtml(scan)); doc.close();   // reuse the full report (steps + findings + log)
+  frame._scan = scan;
+  const title = document.getElementById('modal-title');
+  if (title) title.textContent = `Scan #${scan.id} · ${scan.verdict || ''}`;
+  const modal = document.getElementById('scan-modal');
+  if (modal) modal.hidden = false;
+}
+function closeScanModal() {
+  const modal = document.getElementById('scan-modal');
+  if (modal) modal.hidden = true;
+}
+$('modal-close').addEventListener('click', closeScanModal);
+$('scan-modal').addEventListener('click', (e) => { if (e.target && e.target.id === 'scan-modal') closeScanModal(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeScanModal(); });
+$('modal-print').addEventListener('click', () => {
+  const frame = document.getElementById('modal-frame');
+  if (!frame) return;
+  try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (e) { alert('Print failed: ' + e); }
+});
 function pollScan(id) {
   if (poller) clearInterval(poller);
   poller = setInterval(async () => {
@@ -229,9 +272,70 @@ function pollScan(id) {
 }
 
 /* ---------- run form (gate selector) ---------- */
-function selectedGate() { return $('gate-select').value; }
+let _gate = 'gate2';
+function selectedGate() { return _gate; }
+function setGate(gate) {
+  _gate = gate;
+  document.querySelectorAll('.gate-opt').forEach((b) => b.classList.toggle('active', b.dataset.gate === gate));
+  applyGateSelection();
+}
+// Tools that run for each gate — shown in the "Tools & Frameworks" section, updated on gate change.
+// Tools shown in section 2, driven by the selected gate (icon · name · category).
+const GATE_TOOLS = {
+  gate1: [
+    { ic: '📦', name: 'Maven', sub: 'Build Tool' },
+    { ic: '🧪', name: 'JUnit', sub: 'Unit Testing' },
+    { ic: '📊', name: 'JaCoCo', sub: 'Code Coverage' },
+    { ic: '🔍', name: 'Semgrep', sub: 'SAST' },
+    { ic: '🔑', name: 'Gitleaks', sub: 'Secret Scan' },
+    { ic: '🧬', name: 'osv-scanner', sub: 'Dependency Scan' },
+    { ic: '🐳', name: 'Trivy', sub: 'Infra / Container' },
+    { ic: '📋', name: 'Syft', sub: 'SBOM' },
+    { ic: '⚙️', name: 'actionlint', sub: 'Workflow Lint' },
+    { ic: '🛠️', name: 'zizmor', sub: 'Pipeline Hardening' },
+  ],
+  gate2: [
+    { ic: '🔎', name: 'ripgrep', sub: 'Code Search' },
+    { ic: '🌳', name: 'tree-sitter', sub: 'AST Parser' },
+    { ic: '🛡️', name: 'L1 Integrity', sub: 'Injection Guard' },
+    { ic: '🤖', name: 'AI Review L2–L7', sub: 'LLM Analysis' },
+    { ic: '⚖️', name: 'Adversarial Verifier', sub: 'False-Positive Filter' },
+    { ic: '💥', name: 'Red Team', sub: 'DAST Probing' },
+    { ic: '✅', name: 'Semgrep Proof', sub: 'Finding Verification' },
+    { ic: '🧰', name: 'Docker Sandbox', sub: 'Safe Execution' },
+    { ic: '📜', name: 'OPA', sub: 'Policy Engine' },
+  ],
+};
+const TOOLS_LIMIT = 7;
+let _toolsExpanded = false;
+function renderTools() {
+  const tools = GATE_TOOLS[selectedGate()] || [];
+  const shown = _toolsExpanded ? tools : tools.slice(0, TOOLS_LIMIT);
+  const rest = tools.length - shown.length;
+  const chip = (t) => `
+    <div class="tool-chip">
+      <div class="tool-ic">${t.ic}</div>
+      <div style="min-width:0">
+        <div class="tool-name">${t.name}</div>
+        <div class="tool-sub">${t.sub}</div>
+      </div>
+    </div>`;
+  let html = shown.map(chip).join('');
+  if (rest > 0) {
+    html += `<button type="button" class="tool-chip tool-more" id="tools-more">+ ${rest} more ▾</button>`;
+  } else if (_toolsExpanded && tools.length > TOOLS_LIMIT) {
+    html += `<button type="button" class="tool-chip tool-more" id="tools-less">Show less ▴</button>`;
+  }
+  $('tools-row').innerHTML = html;
+  const more = document.getElementById('tools-more');
+  if (more) more.addEventListener('click', () => { _toolsExpanded = true; renderTools(); });
+  const less = document.getElementById('tools-less');
+  if (less) less.addEventListener('click', () => { _toolsExpanded = false; renderTools(); });
+}
+
 function applyGateSelection() {
   const g2 = selectedGate() === 'gate2';
+  _toolsExpanded = false; // reset overflow when the gate changes
   document.querySelectorAll('.g2-field').forEach((el) => { el.hidden = !g2; });
   document.querySelectorAll('.g1-field').forEach((el) => { el.hidden = g2; });
   $('run-btn').textContent = g2 ? '▶ Run Gate 2' : '▶ Run Gate 1';
@@ -239,9 +343,10 @@ function applyGateSelection() {
     ? 'Gate 2 — AI security review: injection check → AI review → Semgrep proof → verdict'
     : 'Gate 1 — CI checks: tests, Semgrep, Gitleaks, osv-scanner, Trivy, SBOM (via GitHub Actions or local tools)';
   if (!g2) $('stop-scan-btn').hidden = true;
+  renderTools();
 }
-$('gate-select').addEventListener('change', applyGateSelection);
-applyGateSelection();
+document.querySelectorAll('.gate-opt').forEach((b) => b.addEventListener('click', () => setGate(b.dataset.gate)));
+setGate('gate2');
 
 function repoInput() { return $('repo-input').value.trim(); }
 function branchInput() { return $('branch-input').value.trim(); }
@@ -297,6 +402,19 @@ $('stop-scan-btn').addEventListener('click', async () => {
   if (!selectedScanId) return;
   await fetch(`${API_BASE}/scans/${selectedScanId}/cancel`, { method: 'POST' });
   await loadScans();
+});
+
+// Clear all previous test-run history.
+$('clear-runs').addEventListener('click', async () => {
+  if (!confirm('Clear all previous test runs? This cannot be undone.')) return;
+  try {
+    const res = await fetch(`${API_BASE}/scans`, { method: 'DELETE' });
+    if (!res.ok) { alert('Failed to clear runs: ' + res.status + ' ' + res.statusText); return; }
+    selectedScanId = null;
+    await loadScans();
+  } catch (err) {
+    alert('Could not reach the backend to clear runs at ' + API_BASE + '.\n\n' + err);
+  }
 });
 /* ---------- downloadable PDF report ---------- */
 function esc(s) {
@@ -457,8 +575,8 @@ document.querySelectorAll('.nav-item').forEach((item) => item.addEventListener('
   const map = { dashboard: 'main', new: 'new', runs: 'runs-body', gate1: 'new', failures: 'failures' };
   const target = document.getElementById(map[item.dataset.nav]) || document.querySelector('.main');
   target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  if (item.dataset.nav === 'new') { $('gate-select').value = 'gate2'; applyGateSelection(); $('repo-input').focus(); }
-  if (item.dataset.nav === 'gate1') { $('gate-select').value = 'gate1'; applyGateSelection(); }
+  if (item.dataset.nav === 'new') { setGate('gate2'); $('repo-input').focus(); }
+  if (item.dataset.nav === 'gate1') { setGate('gate1'); }
 }));
 $('theme-toggle').addEventListener('click', () => {
   const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? '' : 'dark';

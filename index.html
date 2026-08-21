@@ -3,151 +3,195 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Security Pipeline — Dashboard</title>
+    <title>Security Pipeline — Run Automated Tests</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="app">
-      <!-- Sidebar -->
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">◆</div>
-          <div>
-            <div class="brand-name">Security Pipeline</div>
-            <div class="brand-sub">CI Security Automation</div>
-          </div>
+    <div class="page">
+      <header class="page-head">
+        <div>
+          <h1>Run Automated Tests</h1>
+          <p class="sub">Provide repository and branch details to run tests and generate report</p>
         </div>
-
-        <nav class="nav">
-          <a class="nav-item active" data-nav="dashboard"><span class="ic">▦</span> Dashboard</a>
-          <a class="nav-item" data-nav="new"><span class="ic">▶</span> Run Gate 2</a>
-          <a class="nav-item" data-nav="runs"><span class="ic">≣</span> Scan Runs</a>
-          <a class="nav-item" data-nav="gate1"><span class="ic">✓</span> Gate 1 CI</a>
-          <a class="nav-item" data-nav="failures"><span class="ic">⚠</span> Failures</a>
-        </nav>
-
-        <div class="side-foot">
-          <div class="avatar">AU</div>
-          <div>
-            <div class="side-user">Admin User</div>
-            <div class="side-mail">admin@test.com</div>
-          </div>
+        <div class="head-actions">
+          <a class="btn ghost" href="README.md" target="_blank" rel="noopener"><span class="ic">📖</span> View Docs</a>
+          <button id="theme-toggle" class="btn ghost icon-only" title="Toggle theme">☾</button>
         </div>
-      </aside>
+      </header>
 
-      <!-- Main -->
-      <main class="main">
-        <header class="topbar">
-          <div>
-            <h1>Dashboard</h1>
-            <p class="sub">Overview of your security scan runs and results</p>
-          </div>
-          <button id="theme-toggle" class="icon-btn" title="Toggle theme">☾</button>
-        </header>
-
-        <!-- Run hero: pick a gate, then run it -->
-        <section class="hero" id="new">
-          <div class="hero-copy">
-            <div class="hero-title"><span class="hero-ic">🚀</span> Run a security gate</div>
-            <p class="hero-sub" id="gate-desc">Gate 2 — AI security review: injection check → AI review → Semgrep proof → verdict</p>
-          </div>
-          <form id="run-form" class="hero-form">
-            <label>
-              Gate
-              <select id="gate-select">
-                <option value="gate2">Gate 2 — AI review</option>
-                <option value="gate1">Gate 1 — CI checks</option>
-              </select>
-            </label>
-
-            <!-- Shared for both gates -->
-            <label>Repository (URL or owner/name)
-              <input id="repo-input" type="text" placeholder="https://github.com/org/project or org/project" />
-            </label>
-            <label>Branch<input id="branch-input" type="text" value="main" /></label>
-
-            <!-- Gate 2 only -->
-            <label class="g2-field">Base branch<input id="baseBranch" type="text" value="main" /></label>
-
-            <!-- Gate 1 only -->
-            <label class="g1-field" hidden>Mode
-              <select id="gate1-mode">
-                <option value="auto">Auto</option>
-                <option value="github">GitHub Actions</option>
-                <option value="local">Local tools</option>
-              </select>
-            </label>
-
-            <div class="hero-actions">
-              <button type="submit" class="btn primary" id="run-btn">▶ Run Gate 2</button>
-              <button id="stop-scan-btn" type="button" class="btn ghost" hidden>Stop</button>
+      <!-- 1. Enter Details -->
+      <section class="card">
+        <h2 class="sec-title">1. Enter Details</h2>
+        <form id="run-form">
+          <div class="details-grid">
+            <div class="pipeline-field repo-label">
+              <span class="field-title">Pipeline</span>
+              <span class="hint">Choose which gate to run</span>
+              <div class="gate-toggle" id="gate-toggle" role="tablist">
+                <button type="button" class="gate-opt active" data-gate="gate2" role="tab">
+                  <span class="gate-opt-title">Gate 2</span>
+                  <span class="gate-opt-sub">AI red-team review</span>
+                </button>
+                <button type="button" class="gate-opt" data-gate="gate1" role="tab">
+                  <span class="gate-opt-title">Gate 1</span>
+                  <span class="gate-opt-sub">CI checks &amp; scanning</span>
+                </button>
+              </div>
+              <p id="gate-desc" class="hint"></p>
             </div>
-          </form>
-        </section>
-
-        <!-- Gate 1 results (shown after a Gate 1 run) -->
-        <section class="card" id="gate1-panel" hidden>
-          <div class="card-head">
-            <h2>Gate 1 — CI checks</h2>
-            <a id="gate1-run-link" class="muted" href="#" target="_blank" rel="noopener" hidden>view run ↗</a>
-          </div>
-          <p id="gate1-summary" class="muted">Not started.</p>
-          <div id="gate1-checks" class="checklist"></div>
-        </section>
-
-        <!-- Stat cards -->
-        <section class="stats" id="stat-cards"></section>
-
-        <!-- Recent runs + last run -->
-        <section class="grid-2">
-          <div class="card">
-            <div class="card-head">
-              <h2>Recent Scan Runs</h2>
-              <span class="muted" id="runs-count"></span>
+            <label>Entry Point Branch
+              <span class="hint">The branch containing the changes to be tested</span>
+              <input id="branch-input" type="text" value="main" />
+            </label>
+            <label>Against Branch
+              <span class="hint">The branch to compare against</span>
+              <input id="baseBranch" type="text" value="main" />
+            </label>
+            <label class="repo-label">Repository Link
+              <span class="hint">Git repository URL (GitHub, GitLab, Bitbucket)</span>
+              <input id="repo-input" type="text" placeholder="https://github.com/org/repo.git" />
+            </label>
+            <div class="form-actions">
+              <button type="submit" id="run-btn" class="btn primary"><span class="ic">▶</span> Run Tests</button>
+              <button type="button" id="reset-btn" class="btn outline"><span class="ic">⟲</span> Reset</button>
+              <button type="button" id="stop-scan-btn" class="btn danger" hidden>■ Stop</button>
             </div>
-            <table class="runs">
-              <thead>
-                <tr><th>Run</th><th>Repository</th><th>Branch</th><th>Status</th><th>Started</th></tr>
-              </thead>
-              <tbody id="runs-body"></tbody>
+          </div>
+
+          <details class="advanced">
+            <summary>Advanced Options</summary>
+            <div class="adv-grid">
+              <label class="g1-field" hidden>Mode
+                <select id="gate1-mode">
+                  <option value="auto">Auto</option>
+                  <option value="github">GitHub Actions</option>
+                  <option value="local">Local tools</option>
+                </select>
+              </label>
+              <p class="hint wide">Gate 1 runs local tools or GitHub Actions; Gate 2 runs the AI red-team review against the repo.</p>
+            </div>
+          </details>
+        </form>
+      </section>
+
+      <!-- 2. Tools & Frameworks -->
+      <section class="card">
+        <h2 class="sec-title">2. Tools &amp; Frameworks</h2>
+        <div id="tools-row" class="tools-row"></div>
+      </section>
+
+      <!-- 3 / 4 / 5 -->
+      <div class="exec-grid">
+        <aside class="card">
+          <h2 class="sec-title">3. Test Execution</h2>
+          <div id="exec-steps" class="exec-steps"><p class="empty">No run selected.</p></div>
+        </aside>
+
+        <section class="card report-card">
+          <div class="report-head">
+            <h2 class="sec-title">4. Test Report Summary</h2>
+            <span id="run-badge" class="badge pending">—</span>
+            <span id="run-started" class="muted"></span>
+            <span class="total-time">Total Time: <b id="run-total-time">—</b></span>
+          </div>
+
+          <div id="summary-cards" class="summary-cards"></div>
+
+          <nav class="tabs" id="tabs">
+            <button type="button" class="tab active" data-tab="results">Test Results</button>
+            <button type="button" class="tab" data-tab="coverage">Coverage</button>
+            <button type="button" class="tab" data-tab="quality">Code Quality</button>
+            <button type="button" class="tab" data-tab="security">Security</button>
+            <button type="button" class="tab" data-tab="logs">Logs</button>
+          </nav>
+
+          <div id="stack-bar" class="stack-bar" hidden></div>
+
+          <div id="tab-results" class="tab-panel">
+            <table class="suites">
+              <thead><tr><th>Suite</th><th>Status</th><th>Details</th></tr></thead>
+              <tbody id="suites-body"></tbody>
             </table>
           </div>
 
-          <div class="card">
-            <div class="card-head">
-              <h2>Last Run <span id="last-run-id" class="muted"></span></h2>
-              <span id="last-run-badge" class="badge pending">—</span>
-            </div>
-            <div class="last-run">
-              <div id="donut-wrap" class="donut-wrap"></div>
-              <ul id="donut-legend" class="legend"></ul>
-            </div>
-            <div class="checks-title">Gate 2 pipeline checks</div>
-            <div id="last-run-checks" class="checklist"></div>
-            <button id="view-report" class="btn block">📄 Download PDF Report</button>
+          <div id="tab-security" class="tab-panel" hidden>
+            <table class="suites">
+              <thead><tr><th>Finding</th><th>Severity</th><th>File</th></tr></thead>
+              <tbody id="sec-body"></tbody>
+            </table>
+          </div>
+
+          <div id="tab-logs" class="tab-panel" hidden>
+            <pre id="logs-view" class="code">No logs yet.</pre>
+          </div>
+
+          <div id="tab-coverage" class="tab-panel" hidden>
+            <p class="empty pad">Coverage data is not collected by this pipeline.</p>
+          </div>
+
+          <div id="tab-quality" class="tab-panel" hidden>
+            <p class="empty pad">Code quality metrics are not collected by this pipeline.</p>
           </div>
         </section>
 
-        <!-- Failures + stacktrace -->
-        <section class="grid-2" id="failures">
-          <div class="card">
-            <div class="card-head"><h2>Failures &amp; Findings</h2></div>
-            <table class="fails">
-              <thead>
-                <tr><th>Finding</th><th>Severity</th><th>File</th></tr>
-              </thead>
-              <tbody id="fails-body"></tbody>
-            </table>
+        <aside class="card dl-card">
+          <h2 class="sec-title">5. Download Report</h2>
+          <div class="dl-list">
+            <button type="button" class="dl-btn" data-dl="html"><span>🗎 HTML Report</span><span class="dl-ic">⬇</span></button>
+            <button type="button" class="dl-btn" data-dl="pdf"><span>📄 PDF Report</span><span class="dl-ic">⬇</span></button>
+            <button type="button" class="dl-btn" data-dl="junit"><span>🧾 JUnit XML</span><span class="dl-ic">⬇</span></button>
+            <button type="button" class="dl-btn" data-dl="json"><span>🗂 Findings JSON</span><span class="dl-ic">⬇</span></button>
+            <button type="button" class="dl-btn" data-dl="logs"><span>🗒 Raw Logs (.txt)</span><span class="dl-ic">⬇</span></button>
           </div>
-          <div class="card">
-            <div class="card-head"><h2>Detail</h2><span id="detail-status" class="muted"></span></div>
-            <div id="detail" class="detail"></div>
+        </aside>
+      </div>
+
+      <!-- Recent runs -->
+      <section class="card">
+        <div class="card-head">
+          <h2 class="sec-title">Recent Test Runs</h2>
+          <div class="head-actions">
+            <button type="button" id="clear-runs" class="btn outline sm">🗑 Clear runs</button>
+            <button type="button" id="view-all-runs" class="link-btn">View all runs →</button>
           </div>
-        </section>
-      </main>
+        </div>
+        <table class="runs">
+          <thead><tr><th>Run</th><th>Repository</th><th>Branch</th><th>Verdict</th><th>Started</th></tr></thead>
+          <tbody id="runs-body"></tbody>
+        </table>
+      </section>
+
+      <!-- Failures & findings detail -->
+      <section class="grid-2" id="failures">
+        <div class="card">
+          <div class="card-head"><h2 class="sec-title">Failures &amp; Findings</h2></div>
+          <table class="fails">
+            <thead><tr><th>Finding</th><th>Severity</th><th>File</th></tr></thead>
+            <tbody id="fails-body"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 class="sec-title">Detail</h2><span id="detail-status" class="muted"></span></div>
+          <div id="detail" class="detail"></div>
+        </div>
+      </section>
     </div>
 
     <!-- Point the UI at your scanner-service backend. Change this if the backend runs elsewhere. -->
+    <!-- Scan detail popup (opened by clicking a Recent Test Run) -->
+    <div id="scan-modal" class="modal-overlay" hidden>
+      <div class="modal">
+        <div class="modal-head">
+          <span id="modal-title" class="sec-title">Scan report</span>
+          <div class="head-actions">
+            <button type="button" id="modal-print" class="btn outline sm">📄 PDF</button>
+            <button type="button" id="modal-close" class="btn outline sm">✕ Close</button>
+          </div>
+        </div>
+        <iframe id="modal-frame" class="modal-frame" title="Scan report"></iframe>
+      </div>
+    </div>
+
     <script>window.SECGATE_API_BASE = 'http://localhost:8080/api';</script>
     <script src="app.js"></script>
   </body>
